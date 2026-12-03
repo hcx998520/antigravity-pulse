@@ -9,7 +9,7 @@
  * 5. 按日分模型明细（byModelDetail）与按模型汇总双轨同步记账，并对旧版 ledger-v1.json 历史数据执行确定性分量守恒水合（IPF），
  *    确保按日、按周、按月、按模型与累计总费用 100% 严丝合缝对账，且历史月份费率锁定不因未来调价而追溯翻倍。
  */
-import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { computeTokenCost, getModelPricing, roundUsd } from './pricing.mjs';
@@ -126,6 +126,19 @@ function createEmptyModelStats() {
     costUsd: 0,
     cacheSavingsUsd: 0,
   };
+}
+
+/**
+ * 先写入临时文件并强制 fsync 落盘，再关闭句柄，彻底杜绝 Windows NTFS 延迟分配在异常重启/强杀后产生全零损坏文件。
+ */
+async function writeFileDurable(filePath, content) {
+  const fh = await open(filePath, 'w', 0o600);
+  try {
+    await fh.writeFile(content, 'utf8');
+    await fh.sync();
+  } finally {
+    await fh.close();
+  }
 }
 
 /**
@@ -695,6 +708,7 @@ export class UsageLedger {
     this.readOnly = readOnly;
     this.state = createEmptyState();
     this.corrupted = false;
+    this.recoveredFromBackup = false;
     this.lastWriteError = null;
     this._loadPromise = null;
     this._revision = 0;
@@ -702,24 +716,67 @@ export class UsageLedger {
     this._flushPromise = null;
   }
 
+  get backupFilePath() {
+    return this.filePath ? `${this.filePath}.bak` : null;
+  }
+
+  async _tryLoadFromRollingBackup() {
+    const bakPath = this.backupFilePath;
+    if (!bakPath) return null;
+    try {
+      const rawBak = await readFile(bakPath, 'utf8');
+      return rebuildSafeState(JSON.parse(rawBak.replace(/^\uFEFF/, '')));
+    } catch {
+      return null;
+    }
+  }
+
   async load() {
     if (!this._loadPromise) {
       this._loadPromise = (async () => {
         if (!this.filePath) return;
+        let primaryCorrupt = false;
         try {
           const raw = await readFile(this.filePath, 'utf8');
           const rebuilt = rebuildSafeState(JSON.parse(raw.replace(/^\uFEFF/, '')));
           if (rebuilt) {
             this.state = rebuilt;
           } else {
-            // 发现无法识别或损坏文件时保留磁盘原件，禁止静默覆写覆盖用户历史
-            this.corrupted = true;
+            primaryCorrupt = true;
           }
         } catch (err) {
           if (err?.code !== 'ENOENT') {
+            primaryCorrupt = true;
+          }
+        }
+
+        if (primaryCorrupt) {
+          // 优先尝试从上一份完好滚动备份（ledger-v1.json.bak）自动灾备恢复，避免异常断电/强杀全零文件导致账本归零
+          const recovered = await this._tryLoadFromRollingBackup();
+          if (recovered) {
+            this.state = recovered;
+            this.corrupted = false;
+            this.recoveredFromBackup = true;
+            if (!this.readOnly) {
+              const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+              const quarantinePath = `${this.filePath}.corrupt-${stamp}.bak`;
+              try {
+                await renameWithRetry(this.filePath, quarantinePath);
+              } catch {}
+              const tmp = `${this.filePath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+              try {
+                await writeFileDurable(tmp, JSON.stringify(this.state));
+                await renameWithRetry(tmp, this.filePath);
+              } catch {
+                try { await unlink(tmp); } catch {}
+              }
+            }
+          } else {
+            // 无可用滚动备份时保留磁盘损坏原件，禁止静默覆写覆盖用户历史
             this.corrupted = true;
           }
         }
+
         if (!this.readOnly && !this.corrupted && this.filePath) {
           await this._consumePendingImport();
         }
@@ -1330,10 +1387,21 @@ export class UsageLedger {
         const tmp = `${this.filePath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
         try {
           await mkdir(dirname(this.filePath), { recursive: true });
-          await writeFile(tmp, payload, { encoding: 'utf8', mode: 0o600 });
+          await writeFileDurable(tmp, payload);
           await renameWithRetry(tmp, this.filePath);
           this._committedRevision = targetRev;
           this.lastWriteError = null;
+          // 主账本已通过 fsync 原子落盘后，同步维护上一份完好滚动备份（ledger-v1.json.bak）供异常灾备自愈
+          const bakPath = this.backupFilePath;
+          if (bakPath && (this.state.lifetimeTotal > 0 || Object.keys(this.state.days).length > 0)) {
+            const tmpBak = `${bakPath}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
+            try {
+              await writeFileDurable(tmpBak, payload);
+              await renameWithRetry(tmpBak, bakPath);
+            } catch {
+              try { await unlink(tmpBak); } catch {}
+            }
+          }
         } catch (err) {
           this.lastWriteError = err?.code || 'write_failed';
           try { await unlink(tmp); } catch {}

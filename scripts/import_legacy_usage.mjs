@@ -44,7 +44,7 @@ function readPluginVersion() {
       return parsed.version.trim();
     }
   } catch {}
-  return '1.2.16';
+  return '1.2.17';
 }
 
 const PLUGIN_VERSION = readPluginVersion();

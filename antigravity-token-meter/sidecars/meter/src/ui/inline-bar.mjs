@@ -1315,9 +1315,9 @@ export function buildInlineWidgetScript() {
         .tm-qfill { height: 100%; border-radius: 99px; background: var(--tm-ink-bar); }
         .tm-qfill.warn { background: var(--tm-warn); }
         .tm-qfill.danger { background: var(--tm-danger); }
-        /* 节奏时间基准竖线：一眼对照“当前剩余额度 vs 窗口剩余时间” */
-        .tm-pace-tick { position: absolute; top: 0; bottom: 0; width: 1.5px; background: var(--tm-text); opacity: 0.58; border-radius: 1px; pointer-events: none; transform: translateX(-50%); }
-        .tm-qsub-val { font-family: var(--tm-num); font-size: 11px; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--tm-muted); white-space: nowrap; min-width: 80px; text-align: right; display: inline-flex; justify-content: flex-end; gap: 6px; }
+        /* 节奏时间基准竖线：带卡片底色 1px 轮廓描边，在浅色黑条与暗色白条上均清晰锐利 */
+        .tm-pace-tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--tm-text); opacity: 0.9; border-radius: 1px; box-shadow: 0 0 0 1px var(--tm-card); pointer-events: none; transform: translateX(-50%); }
+        .tm-qsub-val { font-family: var(--tm-num); font-size: 11px; line-height: 1.3; font-variant-numeric: tabular-nums; color: var(--tm-muted); white-space: nowrap; width: 84px; flex-shrink: 0; display: inline-grid; grid-template-columns: 34px 44px; align-items: baseline; justify-items: end; gap: 6px; }
         .tm-qsub-val b { color: var(--tm-text); font-weight: 500; }
         .tm-qsub-val em { font-style: normal; color: var(--tm-muted); }
 

@@ -33,7 +33,7 @@ function Pause-IfDirect([switch]$IsError) {
 }
 
 function Read-PluginVersion([string]$PluginRoot) {
-    $fallback = '1.2.16'
+    $fallback = '1.2.17'
     $pj = Join-Path $PluginRoot 'plugin.json'
     if (-not (Test-Path -LiteralPath $pj -PathType Leaf)) { return $fallback }
     try {

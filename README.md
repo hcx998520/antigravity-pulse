@@ -1,4 +1,4 @@
-# Antigravity TokenMeter (`v1.2.16`)
+# Antigravity TokenMeter (`v1.2.17`)
 
 > **开源协议：MIT License** · **零外部依赖（Node.js 标准库 + 原生前端）** · **不修改 `app.asar`** · **兼容 Antigravity 2.33+ / 2.34+**  
 > 为 Google Antigravity 桌面版打造的实时 Token 速率、Prompt Cache 保鲜度、无级上下文圆环、全维度精准费用估算、本月/历史用量总览与双周期（5h / 周）配额节奏监控插件。
@@ -48,7 +48,7 @@
 
 ### Windows
 
-1. 在 **Releases** 下载 `Antigravity-TokenMeter_v1.2.16.zip` 并**完整解压到常规文件夹**（切勿在压缩包预览窗口内直接双击 `.bat`）。
+1. 在 **Releases** 下载 `Antigravity-TokenMeter_v1.2.17.zip` 并**完整解压到常规文件夹**（切勿在压缩包预览窗口内直接双击 `.bat`）。
 2. 双击运行 **`一键安装插件(Windows双击运行).bat`**：
    - 自动检测运行中或驻留托盘的 `Antigravity.exe`：交互确认后可**一键优雅关闭旧实例（保留原代理参数）→ 安装 → 自动以调试模式重启拉起**；
    - 自动部署插件与 `MIT LICENSE`，按 Antigravity 2.33+/2.34+ 官方规范在 `config.json` 中**同步启用 `plugins["antigravity-token-meter"]` 与 `sidecars["antigravity-token-meter/meter"]`**（含 `schemaVersion`、`resolvedPermissions`，无损保留已有 `projectId` 与其他全部配置；遇到损坏 JSON 自动备份并优先从最近有效备份恢复）；

@@ -98,12 +98,12 @@ if (!IS_HOST_SIDECAR && !IS_PREVIEW) {
   process.exit(1);
 }
 
-let VERSION = '1.2.16';
+let VERSION = '1.2.17';
 let PANEL_HTML = '';
 let PANEL_JS = '';
 try {
   const PKG = JSON.parse(readFileSync(join(HERE, 'package.json'), 'utf8'));
-  VERSION = String(PKG.version || '1.2.16');
+  VERSION = String(PKG.version || '1.2.17');
   PANEL_HTML = readFileSync(join(HERE, 'src', 'ui', 'panel.html'), 'utf8');
   PANEL_JS = readFileSync(join(HERE, 'src', 'ui', 'panel.js'), 'utf8');
 } catch (err) {

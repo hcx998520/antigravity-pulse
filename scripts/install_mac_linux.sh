@@ -394,9 +394,9 @@ function probeLocalCdp(port) {
     const pluginJson = args[0];
     try {
       const parsed = JSON.parse(readJsonText(pluginJson));
-      process.stdout.write(String(parsed.version || '1.2.16'));
+      process.stdout.write(String(parsed.version || '1.2.17'));
     } catch {
-      process.stdout.write('1.2.16');
+      process.stdout.write('1.2.17');
     }
     return;
   }
@@ -1067,9 +1067,9 @@ if op == 'version':
     plugin_json = args[0]
     try:
         parsed = json.loads(read_text(plugin_json))
-        sys.stdout.write(str(parsed.get('version') or '1.2.16'))
+        sys.stdout.write(str(parsed.get('version') or '1.2.17'))
     except Exception:
-        sys.stdout.write('1.2.16')
+        sys.stdout.write('1.2.17')
     sys.exit(0)
 
 if op == 'inspect':
@@ -2215,7 +2215,7 @@ if [[ "$ACTION" == "doctor" ]]; then
 fi
 
 # -------------------- 模式 2：安装 / 升级 / 自动修复 (--fix) --------------------
-PLUGIN_VERSION="1.2.16"
+PLUGIN_VERSION="1.2.17"
 if [[ -f "$SRC_PLUGIN/plugin.json" ]]; then
   PLUGIN_VERSION="$(run_json_helper version "$SRC_PLUGIN/plugin.json")"
 elif [[ -f "$DST_PLUGIN/plugin.json" ]]; then

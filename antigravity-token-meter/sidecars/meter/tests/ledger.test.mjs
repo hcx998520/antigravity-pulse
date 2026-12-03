@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { UsageLedger, toLocalDateKey } from '../src/ledger.mjs';
@@ -267,4 +267,46 @@ test('含 unattributedTokens 余量的历史旧账本在 ingest 新事件落盘�
   assert.equal(snap2.totalCostUsd, snap1.totalCostUsd);
   assert.equal(roundUsd(snap2.days.reduce((s, d) => s + d.costUsd, 0)), snap2.totalCostUsd);
   assert.equal(snap2.days[0].costUsd, snap1.days[0].costUsd);
+});
+
+test('主账本因异常断电或强杀变成全零字节时，自动隔离损坏原件并从滚动 .bak 备份无损恢复', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'tm-ledger-bak-recover-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'ledger-v1.json');
+
+  const first = new UsageLedger(file);
+  await first.ingest([
+    { id: 'rec-1', timestamp: '2026-11-24T10:00:00Z', model: 'Gemini 4 Neon (XHigh)', inputTokens: 10_000, cacheReadTokens: 80_000, outputTokens: 2_000 },
+    { id: 'rec-2', timestamp: '2026-11-25T08:00:00Z', model: 'Gemini 4 Neon (XHigh)', inputTokens: 5_000, cacheReadTokens: 40_000, outputTokens: 1_000 },
+  ]);
+  await first.flush();
+
+  // 确认滚动备份已同步生成
+  const bakRaw = await readFile(`${file}.bak`, 'utf8');
+  assert.equal(JSON.parse(bakRaw).lifetimeTotal, 138_000);
+
+  // 模拟 NTFS 延迟分配导致主账本变成全零损坏文件
+  await writeFile(file, Buffer.alloc(4096, 0));
+
+  const recovered = new UsageLedger(file);
+  const snap = await recovered.snapshot(new Date('2026-11-25T09:00:00Z'));
+  assert.equal(recovered.corrupted, false);
+  assert.equal(recovered.recoveredFromBackup, true);
+  assert.equal(snap.corrupted, false);
+  assert.equal(snap.totalTokens, 138_000);
+  assert.equal(snap.todayTokens, 46_000);
+  assert.equal(snap.activeDays, 2);
+
+  // 损坏原件必须被隔离归档留证，且主账本已写回完好 JSON
+  const files = await readdir(dir);
+  assert.ok(files.some((name) => name.startsWith('ledger-v1.json.corrupt-') && name.endsWith('.bak')));
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).lifetimeTotal, 138_000);
+
+  // 恢复后可继续正常记账与落盘
+  await recovered.ingest([
+    { id: 'rec-3', timestamp: '2026-11-25T09:10:00Z', model: 'Gemini 4 Neon (XHigh)', inputTokens: 1_000, cacheReadTokens: 0, outputTokens: 500 },
+  ]);
+  const reloaded = new UsageLedger(file);
+  const snap2 = await reloaded.snapshot(new Date('2026-11-25T09:20:00Z'));
+  assert.equal(snap2.totalTokens, 139_500);
 });
